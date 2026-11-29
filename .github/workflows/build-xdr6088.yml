@@ -1,0 +1,107 @@
+name: Build FanchmWrt for TL-XDR6088
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo_url:
+        description: "FanchmWrt 源码仓库"
+        required: false
+        default: "https://github.com/fanchmwrt/fanchmwrt-snapshot.git"
+      ref:
+        description: "分支（26.11 snapshot 为最新，25.12.6 为正式线）"
+        required: false
+        default: "fanchmwrt-26.11"
+      jobs:
+        description: "并行编译数"
+        required: false
+        default: "4"
+      budget_min:
+        description: "单次编译时间预算（分钟）"
+        required: false
+        default: "315"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-xdr6088
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: FanchmWrt / TL-XDR6088
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      SRC: ${{ github.workspace }}/openwrt
+      REF: ${{ inputs.ref }}
+      JOBS: ${{ inputs.jobs }}
+      BUDGET_MIN: ${{ inputs.budget_min }}
+      CCACHE_MAXSIZE: 2G
+
+    steps:
+      - name: 检出配方仓库
+        uses: actions/checkout@v4
+
+      - name: 清理磁盘 / 安装依赖 / 加 swap
+        run: bash scripts/env.sh
+
+      - name: 拉取 FanchmWrt 源码
+        run: |
+          git clone --depth 1 -b "$REF" "${{ inputs.repo_url }}" "$SRC"
+          cd "$SRC"
+          echo "HEAD: $(git log -1 --format='%H %ci %s')"
+
+      - name: 恢复 dl 下载缓存
+        uses: actions/cache@v4
+        with:
+          path: openwrt/dl
+          key: dl-${{ inputs.ref }}-v1
+          restore-keys: |
+            dl-${{ inputs.ref }}-
+            dl-
+
+      - name: 恢复工具链缓存
+        uses: actions/cache@v4
+        with:
+          path: |
+            openwrt/staging_dir
+            openwrt/build_dir/host
+          key: toolchain-${{ inputs.ref }}-${{ github.run_id }}
+          restore-keys: |
+            toolchain-${{ inputs.ref }}-
+
+      - name: 生成适配树（feeds + .config）
+        run: bash scripts/prepare.sh
+
+      - name: 前置验证 fwx 栈能否编过（尽早暴露 6.18 兼容问题）
+        run: |
+          cd "$SRC"
+          make -j"$JOBS" package/fcm/fwx/compile package/fcm/shortcut-fe/compile 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+
+      - name: 编译固件
+        run: bash scripts/build.sh
+
+      - name: 汇总产物
+        if: always()
+        run: bash scripts/summarize.sh
+
+      - name: 上传固件
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fanchmwrt-xdr6088
+          path: out
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: 上传编译日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build.log
+            openwrt/.config
+          if-no-files-found: warn
+          retention-days: 30
