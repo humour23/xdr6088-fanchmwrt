@@ -6,17 +6,17 @@ SRC="${SRC:?SRC 未设置}"
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$SRC"
 
-echo "=== 1/7 设备定义检查 ==="
+echo "=== 1/8 设备定义检查 ==="
 grep -q 'tplink_tl-xdr6088' target/linux/mediatek/image/filogic.mk \
   || { echo "ERROR: 该分支不含 TL-XDR6088 设备定义"; exit 1; }
 grep -n 'KERNEL_PATCHVER' target/linux/mediatek/Makefile || true
 
-echo "=== 2/7 feeds update ==="
+echo "=== 2/8 feeds update ==="
 ./scripts/feeds update -a >feeds-update.log 2>&1 || { tail -60 feeds-update.log; exit 1; }
-echo "=== 3/7 feeds install ==="
+echo "=== 3/8 feeds install ==="
 ./scripts/feeds install -a >feeds-install.log 2>&1 || { tail -60 feeds-install.log; exit 1; }
 
-echo "=== 4/7 修补：内核 6.x 已不支持 SUBDIRS= ==="
+echo "=== 4/8 修补：内核 6.x 已不支持 SUBDIRS= ==="
 mapfile -t hits < <(grep -rl 'SUBDIRS="$(PKG_BUILD_DIR)"' package feeds 2>/dev/null || true)
 if [ "${#hits[@]}" -gt 0 ]; then
 	sed -i 's|SUBDIRS="$(PKG_BUILD_DIR)"|M="$(PKG_BUILD_DIR)"|g' "${hits[@]}"
@@ -25,17 +25,27 @@ else
 	echo "  无需修改"
 fi
 
-echo "=== 5/7 叠加客制化 files（11v 默认配置） ==="
+echo "=== 5/8 叠加客制化 files（11v 默认配置） ==="
 if [ -d "$KIT/files" ]; then
 	mkdir -p files
 	cp -a "$KIT/files/." files/
 	chmod 0755 files/etc/uci-defaults/* 2>/dev/null || true
 	echo "  已叠加 $(find files -type f | wc -l) 个文件"
 else
-	echo "  WARN: 套件缺少 files/，11v 默认配置不会被带进固件"
+	echo "  ERROR: 套件缺少 files/，11v 默认配置不会被带进固件"
+	exit 1
 fi
 
-echo "=== 6/7 生成 .config ==="
+echo "=== 6/8 hostapd full 的 WNM 能力自检 ==="
+# 11v 是 hostapd 的 CONFIG_WNM 编译开关，只有 full 变体打开；basic 没有。
+if grep -qx 'CONFIG_WNM=y' package/network/services/hostapd/files/hostapd-full.config; then
+	echo "  OK   hostapd-full.config 已启用 CONFIG_WNM（11v）"
+else
+	echo "  ERROR: hostapd-full.config 没有 CONFIG_WNM，wpad-openssl 也起不来 11v"
+	exit 1
+fi
+
+echo "=== 7/8 生成 .config ==="
 cat >.config <<'EOF'
 CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
@@ -46,7 +56,7 @@ make defconfig >/dev/null
 cat "$KIT/config/xdr6088.fragment" >>.config
 make defconfig >/dev/null
 
-echo "=== 7/7 关键开关校核 ==="
+echo "=== 8/8 关键开关校核 ==="
 must=(
 	"CONFIG_TARGET_mediatek_filogic_DEVICE_tplink_tl-xdr6088=y"
 	"CONFIG_PACKAGE_luci-theme-fanchmwrt=y"
