@@ -1,0 +1,33 @@
+#!/bin/sh
+# 首次启动（含 sysupgrade 后的首次启动）为所有 AP 模式的 wifi-iface
+# 打开 802.11k（RRM）与 802.11v（BSS Transition Management）。
+# 依赖 wpad-openssl / wpad-mbedtls 等 full 版 hostapd；basic 版没有 WNM 代码。
+
+. /lib/functions.sh
+
+set_if_unset() {
+	# $1=section $2=option $3=value；已有值（包括显式 0）一律不覆盖
+	[ -n "$(uci -q get "wireless.$1.$2")" ] || uci -q set "wireless.$1.$2=$3"
+}
+
+handle_iface() {
+	local s="$1"
+
+	config_get mode "$s" mode
+	[ "$mode" = "ap" ] || return 0
+
+	set_if_unset "$s" bss_transition 1
+	set_if_unset "$s" ieee80211k 1
+
+	# 11r（FT）默认不动：老客户端或 SAE 混合加密下兼容性差异较大。
+	# 需要时把下面三行取消注释（多台 AP 请保持同一 mobility_domain）。
+	# set_if_unset "$s" ieee80211r 1
+	# set_if_unset "$s" mobility_domain 4f42
+	# set_if_unset "$s" ft_over_ds 1
+}
+
+config_load wireless
+config_foreach handle_iface wifi-iface
+uci -q commit wireless
+
+exit 0

@@ -15,6 +15,17 @@ CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
 CONFIG_PACKAGE_luci-theme-fanchmwrt=y
 CONFIG_PACKAGE_luci-app-firewall=y
 
+# ---- 无线：全功能 wpad（802.11k/v/r + WPA3/EAP 完整版） ----
+# 上游默认 wpad-basic-mbedtls 只带 11r/11w，hostapd 编译时没有 CONFIG_WNM，
+# 所以 bss_transition（11v）永远起不来。全功能版 = wpad-openssl（hostapd full）。
+CONFIG_PACKAGE_wpad-openssl=y
+CONFIG_PACKAGE_hostapd-utils=y
+CONFIG_PACKAGE_iw=y
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+# CONFIG_PACKAGE_wpad-basic-openssl is not set
+# CONFIG_PACKAGE_wpad-mbedtls is not set
+# CONFIG_PACKAGE_wpad-wolfssl is not set
+
 # ---- 行为管理内核层 ----
 CONFIG_PACKAGE_kmod-fwx=y
 CONFIG_PACKAGE_kmod-shortcut-fe=y

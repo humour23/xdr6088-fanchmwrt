@@ -19,9 +19,16 @@ on:
         description: "单次编译时间预算（分钟）"
         required: false
         default: "315"
+  # 改动配方（配置/脚本/files）时自动出固件，省掉手动点 Run workflow
+  push:
+    paths:
+      - "config/**"
+      - "scripts/**"
+      - "files/**"
+      - ".github/workflows/build-xdr6088.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-xdr6088
@@ -34,9 +41,10 @@ jobs:
     timeout-minutes: 358
     env:
       SRC: ${{ github.workspace }}/openwrt
-      REF: ${{ inputs.ref }}
-      JOBS: ${{ inputs.jobs }}
-      BUDGET_MIN: ${{ inputs.budget_min }}
+      REPO_URL: ${{ github.event.inputs.repo_url || 'https://github.com/fanchmwrt/fanchmwrt-snapshot.git' }}
+      REF: ${{ github.event.inputs.ref || 'fanchmwrt-26.11' }}
+      JOBS: ${{ github.event.inputs.jobs || '4' }}
+      BUDGET_MIN: ${{ github.event.inputs.budget_min || '315' }}
       CCACHE_MAXSIZE: 2G
 
     steps:
@@ -48,7 +56,7 @@ jobs:
 
       - name: 拉取 FanchmWrt 源码
         run: |
-          git clone --depth 1 -b "$REF" "${{ inputs.repo_url }}" "$SRC"
+          git clone --depth 1 -b "$REF" "$REPO_URL" "$SRC"
           cd "$SRC"
           echo "HEAD: $(git log -1 --format='%H %ci %s')"
 
@@ -56,9 +64,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: openwrt/dl
-          key: dl-${{ inputs.ref }}-v1
+          key: dl-${{ env.REF }}-v1
           restore-keys: |
-            dl-${{ inputs.ref }}-
+            dl-${{ env.REF }}-
             dl-
 
       - name: 恢复工具链缓存
@@ -67,9 +75,9 @@ jobs:
           path: |
             openwrt/staging_dir
             openwrt/build_dir/host
-          key: toolchain-${{ inputs.ref }}-${{ github.run_id }}
+          key: toolchain-${{ env.REF }}-${{ github.run_id }}
           restore-keys: |
-            toolchain-${{ inputs.ref }}-
+            toolchain-${{ env.REF }}-
 
       - name: 生成适配树（feeds + .config）
         run: bash scripts/prepare.sh
@@ -94,6 +102,17 @@ jobs:
           path: out
           if-no-files-found: warn
           retention-days: 90
+
+      - name: 发布 Release（方便手机直接下载）
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="xdr6088-$(date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" out/*.itb out/*.bin out/*.fip out/sha256sums \
+            --title "FanchmWrt TL-XDR6088 ${tag#xdr6088-}" \
+            --notes "全功能 wpad-openssl（802.11k/v，11v BSS Transition 默认开启）。源码 ${REF} @ $(cd "$SRC" && git rev-parse --short HEAD)。" \
+            || echo "release 发布失败（不影响 artifact）"
 
       - name: 上传编译日志
         if: always()
