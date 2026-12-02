@@ -92,7 +92,6 @@ make defconfig >/dev/null
 echo "=== 9/9 关键开关校核 ==="
 must=(
 	"CONFIG_TARGET_mediatek_filogic_DEVICE_tplink_tl-xdr6088=y"
-	"CONFIG_PACKAGE_luci-theme-fanchmwrt=y"
 	"CONFIG_PACKAGE_kmod-fwx=y"
 	"CONFIG_PACKAGE_kmod-shortcut-fe=y"
 	"CONFIG_PACKAGE_kmod-nft-fullcone=y"
@@ -107,6 +106,28 @@ fail=0
 for k in "${must[@]}"; do
 	if grep -qx "$k" .config; then echo "  OK   $k"; else echo "  MISS $k"; fail=1; fi
 done
+
+if [ "$fail" -ne 0 ]; then
+	echo "--- 诊断：luci-app-store 的 kconfig 定义与依赖选中情况 ---"
+	awk '/^config PACKAGE_luci-app-store$/{f=1} f{print} f&&/^$/{exit}' tmp/.config-package.in | head -20
+	for s in PACKAGE_luci-app-store PACKAGE_luci-lib-taskd PACKAGE_luci-lib-xterm \
+		PACKAGE_taskd PACKAGE_mount-utils PACKAGE_script-utils PACKAGE_coreutils \
+		PACKAGE_coreutils-stty PACKAGE_libuci-lua PACKAGE_tar PACKAGE_curl; do
+		printf '  %-30s %s\n' "$s" "$(grep -c "^CONFIG_${s}=y$" .config)"
+	done
+	grep -n "^config PACKAGE_luci-app-store" tmp/.config-package.in | head -3
+	echo "--- 诊断结束 ---"
+fi
+
+# 主题只做软校验：luci-theme-fanchmwrt 在部分 luci feed 版本里会被
+# 元数据阶段丢弃（Provides 冲突），不该因为它让整轮构建失败
+if grep -qx 'CONFIG_PACKAGE_luci-theme-fanchmwrt=y' .config; then
+	echo "  OK   luci-theme-fanchmwrt"
+elif grep -q '^CONFIG_PACKAGE_luci-theme-.*=y$' .config; then
+	echo "  WARN luci-theme-fanchmwrt 未选中，回落到 $(grep -o '^CONFIG_PACKAGE_luci-theme-[^=]*' .config | head -1)"
+else
+	echo "  WARN 未选中任何 luci 主题"
+fi
 
 # 同一个 virtual wpad 只能有一个 provider，basic 混进来会直接冲突并
 # 让 hostapd 退回无 WNM 的精简版，这里必须硬性拦截。
