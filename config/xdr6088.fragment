@@ -1,1 +1,107 @@
-__FRAGMENT__
+# FanchmWrt for TP-Link TL-XDR6088（MT7986A / Filogic 830）
+# 叠加到 .config 后执行 make defconfig
+
+# ---- 目标与设备 ----
+CONFIG_TARGET_mediatek=y
+CONFIG_TARGET_mediatek_filogic=y
+CONFIG_TARGET_mediatek_filogic_DEVICE_tplink_tl-xdr6088=y
+CONFIG_TARGET_MULTI_PROFILE=n
+
+# ---- 界面与语言 ----
+CONFIG_LUCI_LANG_zh_Hans=y
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-compat=y
+CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
+CONFIG_PACKAGE_luci-theme-fanchmwrt=y
+CONFIG_PACKAGE_luci-app-firewall=y
+
+# ---- 无线：全功能 wpad（802.11k/v/r + WPA3/EAP 完整版） ----
+# 上游默认 wpad-basic-mbedtls 只带 11r/11w，hostapd 编译时没有 CONFIG_WNM，
+# 所以 bss_transition（11v）永远起不来。全功能版 = wpad-openssl（hostapd full）。
+CONFIG_PACKAGE_wpad-openssl=y
+CONFIG_PACKAGE_hostapd-utils=y
+CONFIG_PACKAGE_iw=y
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+# CONFIG_PACKAGE_wpad-basic-openssl is not set
+# CONFIG_PACKAGE_wpad-mbedtls is not set
+# CONFIG_PACKAGE_wpad-wolfssl is not set
+
+# ---- 行为管理内核层 ----
+CONFIG_PACKAGE_kmod-fwx=y
+CONFIG_PACKAGE_kmod-shortcut-fe=y
+CONFIG_PACKAGE_kmod-nft-fullcone=y
+
+# ---- 行为管理用户态 ----
+CONFIG_PACKAGE_libfwx_common=y
+CONFIG_PACKAGE_fwxd=y
+
+# ---- 19 个行为管理页面 ----
+CONFIG_PACKAGE_luci-app-fwx-app-center=y
+CONFIG_PACKAGE_luci-app-fwx-appfilter=y
+CONFIG_PACKAGE_luci-app-fwx-dashboard=y
+CONFIG_PACKAGE_luci-app-fwx-dashboard-setting=y
+CONFIG_PACKAGE_luci-app-fwx-fastnat=y
+CONFIG_PACKAGE_luci-app-fwx-feature=y
+CONFIG_PACKAGE_luci-app-fwx-firewall=y
+CONFIG_PACKAGE_luci-app-fwx-mac-blacklist=y
+CONFIG_PACKAGE_luci-app-fwx-macfilter=y
+CONFIG_PACKAGE_luci-app-fwx-network=y
+CONFIG_PACKAGE_luci-app-fwx-record=y
+CONFIG_PACKAGE_luci-app-fwx-record-whitelist=y
+CONFIG_PACKAGE_luci-app-fwx-resources=y
+CONFIG_PACKAGE_luci-app-fwx-session-stat=y
+CONFIG_PACKAGE_luci-app-fwx-system=y
+CONFIG_PACKAGE_luci-app-fwx-traffic-stat=y
+CONFIG_PACKAGE_luci-app-fwx-user=y
+CONFIG_PACKAGE_luci-app-fwx-user-record=y
+CONFIG_PACKAGE_luci-app-fwx-wireless=y
+
+# ---- fwxd 依赖 ----
+CONFIG_PACKAGE_libsqlite3=y
+CONFIG_PACKAGE_libmosquitto=y
+CONFIG_PACKAGE_libcurl=y
+CONFIG_PACKAGE_rpcd-mod-iwinfo=y
+
+# 说明：不选 legacy 的 iptables-mod-fullconenat / kmod-ipt-fullconenat
+# 它在 6.12+ 上 API 全变（prandom_u32 / nf_ct_event_notifier），
+# FullCone 由 nftables 后端的 kmod-nft-fullcone 提供。
+
+# ---- 代理与软件商店：PassWall / OpenClash / iStore ----
+# 三个插件都来自第三方 feed（prepare.sh 会注入）：
+#   passwall_luci     openwrt-passwall/openwrt-passwall (main)
+#   passwall_packages openwrt-passwall/openwrt-passwall-packages (main)
+#   openclash         vernesong/OpenClash (master)
+#   istore            linkease/istore (main)
+CONFIG_PACKAGE_luci-app-passwall=y
+CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=y
+CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SingBox=y
+CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Geoview=y
+CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Geodata=y
+CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=y
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SmartDNS is not set
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Haproxy is not set
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Hysteria is not set
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_NaiveProxy is not set
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_ShadowsocksR_Libev_Client is not set
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Simple_Obfs is not set
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Plugin is not set
+# CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray_Plugin is not set
+
+CONFIG_PACKAGE_luci-app-openclash=y
+CONFIG_PACKAGE_kmod-tun=y
+CONFIG_PACKAGE_kmod-inet-diag=y
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+CONFIG_PACKAGE_ruby=y
+CONFIG_PACKAGE_ruby-yaml=y
+
+CONFIG_PACKAGE_luci-app-store=y
+CONFIG_PACKAGE_luci-lib-taskd=y
+CONFIG_PACKAGE_luci-lib-xterm=y
+CONFIG_PACKAGE_taskd=y
+
+# dnsmasq-full：OpenClash 的 ipset/nftset 能力依赖它，和精简版互斥
+CONFIG_PACKAGE_dnsmasq-full=y
+# CONFIG_PACKAGE_dnsmasq is not set
+
+# iptables 后端不选：本固件走 fw4/nftables，PassWall 会自动选 nft 透明代理
+# CONFIG_PACKAGE_luci-app-passwall_Iptables_Transparent_Proxy is not set
