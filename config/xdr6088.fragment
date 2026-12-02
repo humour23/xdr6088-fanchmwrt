@@ -94,6 +94,9 @@ CONFIG_PACKAGE_kmod-nft-tproxy=y
 CONFIG_PACKAGE_ruby=y
 CONFIG_PACKAGE_ruby-yaml=y
 
+# iStore 的 luci-app-store 有 depends on !(PACKAGE_TAR_XZ) || PACKAGE_xz-utils，
+# 而本固件的 tar 默认带 xz 支持，不选 xz-utils 的话 store 会被 kconfig 直接隐藏
+CONFIG_PACKAGE_xz-utils=y
 CONFIG_PACKAGE_luci-app-store=y
 CONFIG_PACKAGE_luci-lib-taskd=y
 CONFIG_PACKAGE_luci-lib-xterm=y
